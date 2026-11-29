@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#3b82f6"/>
+      <stop offset="100%" style="stop-color:#1e40af"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <text x="600" y="250" font-size="100" font-weight="bold" fill="white" text-anchor="middle" font-family="sans-serif">折伞</text>
+  <text x="600" y="350" font-size="50" fill="white" text-anchor="middle" font-family="sans-serif">Fold the Umbrella</text>
+  <text x="600" y="420" font-size="30" fill="white" text-anchor="middle" font-family="sans-serif">把折叠伞装回伞套</text>
+</svg>
