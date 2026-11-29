@@ -143,14 +143,14 @@ class UmbrellaGame {
     const h = this.canvas.height / window.devicePixelRatio;
     const cx = w / 2;
     const cy = h / 2;
-    const radius = Math.min(w, h) * 0.25;
+    const outerRadius = Math.min(w, h) * 0.3;
 
     const dx = x - cx;
     const dy = y - cy;
     const dist = Math.sqrt(dx * dx + dy * dy);
     
-    // Only register clicks within the umbrella circle
-    if (dist > radius) return;
+    // Accept clicks within the outer radius
+    if (dist > outerRadius) return;
     
     const angle = Math.atan2(dy, dx);
     const panelIndex = Math.floor(((angle + Math.PI) / (2 * Math.PI)) * this.panelCount);
@@ -159,6 +159,7 @@ class UmbrellaGame {
       this.state.foldedPanels[panelIndex] = true;
       this.state.foldOrder.push(panelIndex);
       this.currentPanel++;
+      this.updateHint();
       
       if (this.currentPanel >= this.panelCount) {
         this.nextStep();
@@ -226,80 +227,167 @@ class UmbrellaGame {
 
   private drawCollapse(w: number, h: number) {
     const cx = w / 2;
-    const cy = h / 2 - 50;
+    const cy = h / 2;
     
-    // Handle
-    this.ctx.fillStyle = '#94a3b8';
-    this.ctx.beginPath();
-    this.ctx.arc(cx, cy - 30 + this.shaftY, 20, 0, Math.PI * 2);
-    this.ctx.fill();
+    // Extended shaft sections (before collapse)
+    const shaftBaseY = cy + 150;
+    const collapseProgress = Math.min(1, this.shaftY / 80);
     
-    // Shaft (telescoping sections)
+    // Draw telescoping shaft sections
     this.ctx.strokeStyle = '#64748b';
-    this.ctx.lineWidth = 8;
+    this.ctx.lineWidth = 10;
     this.ctx.lineCap = 'round';
     
-    const sections = 3;
-    for (let i = 0; i < sections; i++) {
-      const offset = i * 15;
-      this.ctx.beginPath();
-      this.ctx.moveTo(cx, cy - 20 + offset + this.shaftY);
-      this.ctx.lineTo(cx, cy + 60 + offset + this.shaftY);
-      this.ctx.stroke();
-    }
+    // Section 3 (bottom, thickest)
+    this.ctx.lineWidth = 14;
+    this.ctx.beginPath();
+    this.ctx.moveTo(cx, shaftBaseY - collapseProgress * 60);
+    this.ctx.lineTo(cx, shaftBaseY);
+    this.ctx.stroke();
     
-    // Folded canopy at top
-    this.ctx.fillStyle = '#3b82f6';
+    // Section 2 (middle)
+    this.ctx.lineWidth = 11;
+    this.ctx.beginPath();
+    this.ctx.moveTo(cx, shaftBaseY - 80 - collapseProgress * 50);
+    this.ctx.lineTo(cx, shaftBaseY - collapseProgress * 60);
+    this.ctx.stroke();
+    
+    // Section 1 (top, thinnest)
+    this.ctx.lineWidth = 8;
+    this.ctx.beginPath();
+    this.ctx.moveTo(cx, cy - 50);
+    this.ctx.lineTo(cx, shaftBaseY - 80 - collapseProgress * 50);
+    this.ctx.stroke();
+    
+    // Handle at bottom
+    this.ctx.fillStyle = '#94a3b8';
+    this.ctx.beginPath();
+    this.ctx.arc(cx, shaftBaseY + 10, 12, 0, Math.PI);
+    this.ctx.fill();
+    this.ctx.fillRect(cx - 12, shaftBaseY, 24, 10);
+    
+    // Folded canopy at top (ribs visible)
+    const canopyY = cy - 60;
     for (let i = 0; i < this.panelCount; i++) {
       const angle = (i / this.panelCount) * Math.PI * 2;
-      const x = cx + Math.cos(angle) * 15;
-      const y = cy - 40 + this.shaftY + Math.sin(angle) * 15;
+      const ribLength = 30;
+      const x2 = cx + Math.cos(angle) * ribLength;
+      const y2 = canopyY + Math.sin(angle) * ribLength;
+      
+      // Rib
+      this.ctx.strokeStyle = '#64748b';
+      this.ctx.lineWidth = 3;
       this.ctx.beginPath();
-      this.ctx.arc(x, y, 8, 0, Math.PI * 2);
+      this.ctx.moveTo(cx, canopyY);
+      this.ctx.lineTo(x2, y2);
+      this.ctx.stroke();
+      
+      // Fabric between ribs
+      const nextAngle = ((i + 1) / this.panelCount) * Math.PI * 2;
+      const x3 = cx + Math.cos(nextAngle) * ribLength;
+      const y3 = canopyY + Math.sin(nextAngle) * ribLength;
+      
+      this.ctx.fillStyle = i % 2 === 0 ? '#3b82f6' : '#2563eb';
+      this.ctx.beginPath();
+      this.ctx.moveTo(cx, canopyY);
+      this.ctx.lineTo(x2, y2);
+      this.ctx.lineTo(x3, y3);
+      this.ctx.closePath();
       this.ctx.fill();
     }
+    
+    // Central ferrule
+    this.ctx.fillStyle = '#64748b';
+    this.ctx.beginPath();
+    this.ctx.arc(cx, canopyY, 6, 0, Math.PI * 2);
+    this.ctx.fill();
   }
 
   private drawFold(w: number, h: number) {
     const cx = w / 2;
     const cy = h / 2;
-    const radius = Math.min(w, h) * 0.25;
+    const outerRadius = Math.min(w, h) * 0.3;
+    const innerRadius = 25;
     
-    // Draw panels
+    // Draw instruction text
+    this.ctx.fillStyle = '#64748b';
+    this.ctx.font = '14px sans-serif';
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('点击每片面料折叠 Tap each panel to fold', cx, cy - outerRadius - 30);
+    
+    // Draw panels (top-down view of umbrella)
     for (let i = 0; i < this.panelCount; i++) {
       const angle = (i / this.panelCount) * Math.PI * 2 - Math.PI / 2;
       const nextAngle = ((i + 1) / this.panelCount) * Math.PI * 2 - Math.PI / 2;
+      const midAngle = (angle + nextAngle) / 2;
       
-      this.ctx.fillStyle = this.state.foldedPanels[i] ? '#94a3b8' : '#3b82f6';
+      const isFolded = this.state.foldedPanels[i];
+      const foldRadius = isFolded ? innerRadius * 1.5 : outerRadius;
+      
+      // Fabric panel
+      this.ctx.fillStyle = isFolded ? '#94a3b8' : (i % 2 === 0 ? '#3b82f6' : '#2563eb');
       this.ctx.beginPath();
       this.ctx.moveTo(cx, cy);
-      this.ctx.arc(cx, cy, radius, angle, nextAngle);
+      this.ctx.arc(cx, cy, foldRadius, angle, nextAngle);
       this.ctx.closePath();
       this.ctx.fill();
       
+      // Panel border
       this.ctx.strokeStyle = '#1e293b';
       this.ctx.lineWidth = 2;
+      this.ctx.beginPath();
+      this.ctx.moveTo(cx, cy);
+      this.ctx.lineTo(
+        cx + Math.cos(angle) * foldRadius,
+        cy + Math.sin(angle) * foldRadius
+      );
       this.ctx.stroke();
       
-      // Show fold order number
-      if (this.state.foldedPanels[i]) {
+      // Rib (wire frame)
+      this.ctx.strokeStyle = '#64748b';
+      this.ctx.lineWidth = 3;
+      this.ctx.beginPath();
+      this.ctx.moveTo(cx, cy);
+      this.ctx.lineTo(
+        cx + Math.cos(midAngle) * outerRadius,
+        cy + Math.sin(midAngle) * outerRadius
+      );
+      this.ctx.stroke();
+      
+      // Show fold order number on folded panels
+      if (isFolded) {
         const orderIdx = this.state.foldOrder.indexOf(i);
-        const textAngle = (angle + nextAngle) / 2;
-        const textX = cx + Math.cos(textAngle) * radius * 0.6;
-        const textY = cy + Math.sin(textAngle) * radius * 0.6;
+        const textX = cx + Math.cos(midAngle) * innerRadius * 1.2;
+        const textY = cy + Math.sin(midAngle) * innerRadius * 1.2;
         
         this.ctx.fillStyle = '#fff';
-        this.ctx.font = 'bold 20px sans-serif';
+        this.ctx.font = 'bold 16px sans-serif';
         this.ctx.textAlign = 'center';
         this.ctx.textBaseline = 'middle';
         this.ctx.fillText((orderIdx + 1).toString(), textX, textY);
+      } else {
+        // Show tap indicator on unfolded panels
+        const textX = cx + Math.cos(midAngle) * outerRadius * 0.65;
+        const textY = cy + Math.sin(midAngle) * outerRadius * 0.65;
+        
+        this.ctx.strokeStyle = '#fff';
+        this.ctx.lineWidth = 2;
+        this.ctx.beginPath();
+        this.ctx.arc(textX, textY, 20, 0, Math.PI * 2);
+        this.ctx.stroke();
       }
     }
     
-    // Center shaft
+    // Center ferrule
     this.ctx.fillStyle = '#64748b';
     this.ctx.beginPath();
-    this.ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+    this.ctx.arc(cx, cy, innerRadius, 0, Math.PI * 2);
+    this.ctx.fill();
+    
+    // Central cap highlight
+    this.ctx.fillStyle = '#475569';
+    this.ctx.beginPath();
+    this.ctx.arc(cx, cy, innerRadius * 0.5, 0, Math.PI * 2);
     this.ctx.fill();
   }
 
@@ -307,28 +395,69 @@ class UmbrellaGame {
     const cx = w / 2;
     const cy = h / 2;
     
-    // Folded bundle
-    this.ctx.fillStyle = '#94a3b8';
-    this.ctx.fillRect(cx - 30, cy - 100, 60, 200);
+    // Instruction
+    this.ctx.fillStyle = '#64748b';
+    this.ctx.font = '14px sans-serif';
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('画圈缠绕固定 Draw circles to wrap', cx, cy - 150);
     
-    // Strap
-    this.ctx.strokeStyle = '#1e293b';
-    this.ctx.lineWidth = 6;
-    const wraps = Math.floor(this.strapAngle / 360);
-    for (let i = 0; i < wraps + 1; i++) {
-      const startAngle = i * Math.PI * 2;
-      const endAngle = Math.min((i + 1) * Math.PI * 2, (this.strapAngle * Math.PI) / 180);
+    // Folded umbrella bundle (side view)
+    const bundleWidth = 35;
+    const bundleHeight = 180;
+    
+    // Bundle shadow
+    this.ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    this.ctx.fillRect(cx - bundleWidth + 4, cy - bundleHeight/2 + 4, bundleWidth * 2, bundleHeight);
+    
+    // Bundle body
+    const gradient = this.ctx.createLinearGradient(cx - bundleWidth, cy, cx + bundleWidth, cy);
+    gradient.addColorStop(0, '#8694a8');
+    gradient.addColorStop(0.5, '#94a3b8');
+    gradient.addColorStop(1, '#8694a8');
+    this.ctx.fillStyle = gradient;
+    this.ctx.fillRect(cx - bundleWidth, cy - bundleHeight/2, bundleWidth * 2, bundleHeight);
+    
+    // Fabric texture lines
+    this.ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+    this.ctx.lineWidth = 1;
+    for (let i = 0; i < 8; i++) {
+      const y = cy - bundleHeight/2 + (i * bundleHeight / 7);
       this.ctx.beginPath();
-      this.ctx.arc(cx, cy, 40, startAngle, endAngle);
+      this.ctx.moveTo(cx - bundleWidth, y);
+      this.ctx.lineTo(cx + bundleWidth, y);
       this.ctx.stroke();
     }
     
+    // Strap wrapping around
+    const wraps = Math.floor(this.strapAngle / 360);
+    const wrapRadius = bundleWidth + 8;
+    
+    this.ctx.strokeStyle = '#1e293b';
+    this.ctx.lineWidth = 8;
+    this.ctx.lineCap = 'round';
+    
+    for (let i = 0; i < wraps + 1; i++) {
+      const startAngle = i * Math.PI * 2;
+      const endAngle = Math.min((i + 1) * Math.PI * 2, (this.strapAngle * Math.PI) / 180);
+      const wrapY = cy - bundleHeight/2 + 40 + i * 25;
+      
+      this.ctx.beginPath();
+      this.ctx.arc(cx, wrapY, wrapRadius, startAngle, endAngle);
+      this.ctx.stroke();
+    }
+    
+    // Snap closure when complete
     if (this.strapAngle > 300) {
-      // Snap closed indicator
       this.ctx.fillStyle = '#10b981';
       this.ctx.beginPath();
-      this.ctx.arc(cx + 40, cy, 8, 0, Math.PI * 2);
+      this.ctx.arc(cx + wrapRadius, cy, 12, 0, Math.PI * 2);
       this.ctx.fill();
+      
+      this.ctx.fillStyle = '#fff';
+      this.ctx.font = 'bold 16px sans-serif';
+      this.ctx.textAlign = 'center';
+      this.ctx.textBaseline = 'middle';
+      this.ctx.fillText('✓', cx + wrapRadius, cy);
     }
   }
 
@@ -336,30 +465,72 @@ class UmbrellaGame {
     const cx = w / 2;
     const cy = h / 2;
     
-    // Sleeve
+    // Instruction
+    this.ctx.fillStyle = '#64748b';
+    this.ctx.font = '14px sans-serif';
+    this.ctx.textAlign = 'center';
+    this.ctx.fillText('向上滑入伞套 Slide up into sleeve', cx, cy - 180);
+    
+    // Sleeve (storage pouch)
+    const sleeveWidth = 70;
+    const sleeveHeight = 220;
+    
+    // Sleeve shadow
+    this.ctx.fillStyle = 'rgba(0,0,0,0.1)';
+    this.ctx.fillRect(cx - sleeveWidth/2 + 3, cy - 100 + 3, sleeveWidth, sleeveHeight);
+    
+    // Sleeve body
     this.ctx.fillStyle = '#e2e8f0';
-    this.ctx.strokeStyle = '#64748b';
+    this.ctx.strokeStyle = '#94a3b8';
     this.ctx.lineWidth = 3;
-    this.ctx.fillRect(cx - 40, cy - 50, 80, 300);
-    this.ctx.strokeRect(cx - 40, cy - 50, 80, 300);
+    this.ctx.fillRect(cx - sleeveWidth/2, cy - 100, sleeveWidth, sleeveHeight);
+    this.ctx.strokeRect(cx - sleeveWidth/2, cy - 100, sleeveWidth, sleeveHeight);
     
-    // Bundle
-    const bulgeOffset = this.state.bulgeCount * 5;
-    this.ctx.fillStyle = '#94a3b8';
-    this.ctx.fillRect(cx - 30 - bulgeOffset, cy + 150, 60 + bulgeOffset * 2, 150);
+    // Sleeve opening at top
+    this.ctx.fillStyle = '#cbd5e1';
+    this.ctx.fillRect(cx - sleeveWidth/2, cy - 100, sleeveWidth, 15);
     
-    // Arrow hint
+    // Bundle below sleeve
+    const bundleWidth = 35;
+    const bundleHeight = 160;
+    
+    // Bundle with wrapped strap
+    const gradient = this.ctx.createLinearGradient(cx - bundleWidth, cy, cx + bundleWidth, cy);
+    gradient.addColorStop(0, '#8694a8');
+    gradient.addColorStop(0.5, '#94a3b8');
+    gradient.addColorStop(1, '#8694a8');
+    this.ctx.fillStyle = gradient;
+    this.ctx.fillRect(cx - bundleWidth, cy + 130, bundleWidth * 2, bundleHeight);
+    
+    // Wrapped strap lines
+    this.ctx.strokeStyle = '#1e293b';
+    this.ctx.lineWidth = 6;
+    for (let i = 0; i < 3; i++) {
+      const y = cy + 150 + i * 40;
+      this.ctx.beginPath();
+      this.ctx.moveTo(cx - bundleWidth, y);
+      this.ctx.lineTo(cx + bundleWidth, y);
+      this.ctx.stroke();
+    }
+    
+    // Upward arrow hint
     this.ctx.strokeStyle = '#3b82f6';
-    this.ctx.lineWidth = 4;
+    this.ctx.lineWidth = 5;
+    this.ctx.lineCap = 'round';
+    this.ctx.lineJoin = 'round';
+    
+    // Arrow shaft
     this.ctx.beginPath();
-    this.ctx.moveTo(cx, cy + 220);
-    this.ctx.lineTo(cx, cy + 180);
+    this.ctx.moveTo(cx, cy + 100);
+    this.ctx.lineTo(cx, cy + 30);
     this.ctx.stroke();
+    
+    // Arrow head
     this.ctx.beginPath();
-    this.ctx.moveTo(cx, cy + 180);
-    this.ctx.lineTo(cx - 10, cy + 190);
-    this.ctx.moveTo(cx, cy + 180);
-    this.ctx.lineTo(cx + 10, cy + 190);
+    this.ctx.moveTo(cx, cy + 30);
+    this.ctx.lineTo(cx - 12, cy + 45);
+    this.ctx.moveTo(cx, cy + 30);
+    this.ctx.lineTo(cx + 12, cy + 45);
     this.ctx.stroke();
   }
 
@@ -381,50 +552,150 @@ class UmbrellaGame {
     
     // Title
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 80px sans-serif';
+    ctx.font = 'bold 100px sans-serif';
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     ctx.fillText('折伞', exportWidth / 2, 200);
-    ctx.font = '40px sans-serif';
-    ctx.fillText('Fold the Umbrella', exportWidth / 2, 280);
+    ctx.font = '50px sans-serif';
+    ctx.fillText('Fold the Umbrella', exportWidth / 2, 300);
     
-    // Draw sleeved umbrella
+    // Draw sleeved umbrella (much larger and more detailed)
     const cx = exportWidth / 2;
-    const cy = exportHeight / 2;
+    const cy = exportHeight / 2 + 100;
     const isNeat = this.state.bulgeCount <= 1;
     
-    // Sleeve
-    ctx.fillStyle = '#f1f5f9';
-    ctx.strokeStyle = '#64748b';
-    ctx.lineWidth = 8;
-    const sleeveWidth = isNeat ? 180 : 220;
-    ctx.fillRect(cx - sleeveWidth / 2, cy - 200, sleeveWidth, 500);
-    ctx.strokeRect(cx - sleeveWidth / 2, cy - 200, sleeveWidth, 500);
+    const sleeveWidth = isNeat ? 220 : 280;
+    const sleeveHeight = 700;
     
-    // Bulges if not neat
-    if (!isNeat) {
-      ctx.fillStyle = '#94a3b8';
-      for (let i = 0; i < this.state.bulgeCount; i++) {
-        const bulgeY = cy - 100 + i * 100;
-        const side = i % 2 === 0 ? 1 : -1;
+    // Sleeve shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+    ctx.fillRect(cx - sleeveWidth / 2 + 10, cy - sleeveHeight / 2 + 10, sleeveWidth, sleeveHeight);
+    
+    // Sleeve body
+    ctx.fillStyle = '#f1f5f9';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 10;
+    ctx.fillRect(cx - sleeveWidth / 2, cy - sleeveHeight / 2, sleeveWidth, sleeveHeight);
+    ctx.strokeRect(cx - sleeveWidth / 2, cy - sleeveHeight / 2, sleeveWidth, sleeveHeight);
+    
+    // Sleeve opening at top
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx - sleeveWidth / 2, cy - sleeveHeight / 2, sleeveWidth, 30);
+    
+    // Sleeve label area
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(cx - sleeveWidth / 2 + 20, cy + sleeveHeight / 2 - 120, sleeveWidth - 40, 80);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(cx - sleeveWidth / 2 + 20, cy + sleeveHeight / 2 - 120, sleeveWidth - 40, 80);
+    
+    // Visible umbrella inside sleeve (neat or lumpy)
+    if (isNeat) {
+      // Neat: smooth cylinder visible through semi-transparent sleeve
+      const bundleGradient = ctx.createLinearGradient(cx - 80, cy, cx + 80, cy);
+      bundleGradient.addColorStop(0, '#8694a8');
+      bundleGradient.addColorStop(0.5, '#94a3b8');
+      bundleGradient.addColorStop(1, '#8694a8');
+      ctx.fillStyle = bundleGradient;
+      ctx.fillRect(cx - 80, cy - sleeveHeight / 2 + 50, 160, sleeveHeight - 100);
+      
+      // Strap wraps (neat and even)
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 12;
+      for (let i = 0; i < 4; i++) {
+        const y = cy - sleeveHeight / 2 + 150 + i * 120;
         ctx.beginPath();
-        ctx.ellipse(cx + side * sleeveWidth / 2, bulgeY, 30, 50, 0, 0, Math.PI * 2);
+        ctx.moveTo(cx - 80, y);
+        ctx.lineTo(cx + 80, y);
+        ctx.stroke();
+      }
+    } else {
+      // Lumpy: visible bulges
+      ctx.fillStyle = '#94a3b8';
+      const bulgePositions = [
+        { y: cy - 200, width: 100 },
+        { y: cy - 50, width: 120 },
+        { y: cy + 100, width: 110 },
+      ];
+      
+      for (let i = 0; i < Math.min(this.state.bulgeCount, 3); i++) {
+        const pos = bulgePositions[i];
+        const side = i % 2 === 0 ? 1 : -1;
+        
+        // Bulge protruding from sleeve
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.ellipse(
+          cx + side * sleeveWidth / 2,
+          pos.y,
+          side === 1 ? 50 : -50,
+          80,
+          0,
+          side === 1 ? -Math.PI / 2 : Math.PI / 2,
+          side === 1 ? Math.PI / 2 : Math.PI * 1.5
+        );
         ctx.fill();
+        
+        // Outline
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+      
+      // Visible irregular bundle through sleeve
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+      for (let i = 0; i < sleeveHeight - 100; i += 20) {
+        const y = cy - sleeveHeight / 2 + 50 + i;
+        const bulge = Math.sin(i * 0.15) * 20;
+        ctx.fillRect(cx - 80 + bulge, y, 160 - Math.abs(bulge), 15);
       }
     }
     
-    // Score
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 60px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`整洁度 Neatness: ${Math.max(0, 100 - this.state.bulgeCount * 20)}%`, cx, cy + 450);
+    // Score badge
+    const badgeY = cy + sleeveHeight / 2 + 150;
+    const score = Math.max(0, 100 - this.state.bulgeCount * 20);
     
-    // Verdict
+    // Badge background (rounded rectangle)
+    ctx.fillStyle = isNeat ? '#10b981' : '#f59e0b';
+    const badgeX = cx - 180;
+    const badgeW = 360;
+    const badgeH = 100;
+    const radius = 20;
+    ctx.beginPath();
+    ctx.moveTo(badgeX + radius, badgeY - 70);
+    ctx.lineTo(badgeX + badgeW - radius, badgeY - 70);
+    ctx.arcTo(badgeX + badgeW, badgeY - 70, badgeX + badgeW, badgeY - 70 + radius, radius);
+    ctx.lineTo(badgeX + badgeW, badgeY - 70 + badgeH - radius);
+    ctx.arcTo(badgeX + badgeW, badgeY - 70 + badgeH, badgeX + badgeW - radius, badgeY - 70 + badgeH, radius);
+    ctx.lineTo(badgeX + radius, badgeY - 70 + badgeH);
+    ctx.arcTo(badgeX, badgeY - 70 + badgeH, badgeX, badgeY - 70 + badgeH - radius, radius);
+    ctx.lineTo(badgeX, badgeY - 70 + radius);
+    ctx.arcTo(badgeX, badgeY - 70, badgeX + radius, badgeY - 70, radius);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Score text
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 70px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${score}%`, cx, badgeY - 20);
+    
+    // Verdict below badge
     const verdicts = isNeat
       ? ['完美！Perfect!', '专家级！Expert!', '太棒了！Awesome!']
       : ['有点鼓包... A bit lumpy...', '下次加油！Try again!', '需要练习！Practice makes perfect!'];
     const verdict = verdicts[Math.floor(Math.random() * verdicts.length)];
-    ctx.font = '48px sans-serif';
-    ctx.fillText(verdict, cx, cy + 550);
+    ctx.fillStyle = '#fff';
+    ctx.font = '50px sans-serif';
+    ctx.fillText(verdict, cx, badgeY + 100);
+    
+    // Footer
+    ctx.font = '32px sans-serif';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fillText('整洁度 Neatness Score', cx, badgeY + 180);
+    
+    console.log('Result canvas drawn:', exportWidth, 'x', exportHeight, 'bulges:', this.state.bulgeCount);
     
     // Show result card
     const resultCard = document.getElementById('result-card')!;
