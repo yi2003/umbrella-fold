@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <title>折伞 Fold the Umbrella</title>
+  <meta name="description" content="折伞 — 把折叠伞装回伞套 | Fold a compact umbrella back into its sleeve">
+  
+  <!-- OG Meta Tags -->
+  <meta property="og:title" content="折伞 Fold the Umbrella">
+  <meta property="og:description" content="把折叠伞装回伞套 | Fold a compact umbrella back into its sleeve">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="/og-image.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <h1>折伞</h1>
+      <p class="subtitle">Fold the Umbrella</p>
+    </header>
+    
+    <div id="game-container">
+      <div id="hint" class="hint"></div>
+      <canvas id="canvas"></canvas>
+    </div>
+    
+    <div id="result-card" class="result-card hidden">
+      <canvas id="result-canvas"></canvas>
+      <div class="result-buttons">
+        <button id="save-btn" class="btn">保存图片 Save Image</button>
+        <button id="share-btn" class="btn hidden">分享 Share</button>
+        <button id="play-again-btn" class="btn primary">再玩一次 Play Again</button>
+      </div>
+    </div>
+  </div>
+  
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
